@@ -1,5 +1,10 @@
 # local runs
 results/runs/
+results/checkpoint-2/*/journal.jsonl
+results/checkpoint-2/*/run.log
+# Exploratory run kept locally: it ended before two recovery windows completed.
+results/checkpoint-2/demo-20261130/
+results/checkpoint-2/demo-20261130.typescript
 *.jsonl.tmp
 
 # go
