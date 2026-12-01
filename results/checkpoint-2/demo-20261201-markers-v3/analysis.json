@@ -1,0 +1,29 @@
+{
+  "journal_attempts": 218223,
+  "logical_commits": 203103,
+  "victim": "fdb3",
+  "victim_address": "10.89.10.13:4500",
+  "victim_roles": "commit_proxy coordinator log storage",
+  "kill_time_ns": 1796109542626653000,
+  "restart_time_ns": 1796109557305678000,
+  "restart_after_kill_s": 14.679,
+  "first_commit_after_kill_s": 4.159,
+  "first_commit_after_kill_ms": 4159.098,
+  "first_commit_before_restart": true,
+  "probe_write_after_kill_s": null,
+  "probe_write_before_restart": false,
+  "fully_recovered_before_restart_s": null,
+  "fully_recovered_after_restart_s": 8.445,
+  "baseline_window_s": 10,
+  "baseline_throughput_txn_s": 2042.1,
+  "recovery_threshold_txn_s": 1837.89,
+  "throughput_recovered_after_kill_s": 10,
+  "throughput_recovery_confirmed_after_kill_s": 30,
+  "recovery_pair_txn_s": [
+    1849.5,
+    1908.0
+  ],
+  "canary_total": 100,
+  "canary_missing": 0,
+  "correctness_pass": true
+}

@@ -1,0 +1,19 @@
+restart at 14.68 s after SIGKILL
+attempt | error | marker | end after SIGKILL, s | retry outcome | retry read own value
+c0-10069/1 | 1021 | applied | 4.14 | committed | 4/4
+c4-10149/2 | 1021 | applied | 4.14 | committed | 4/4
+c6-10269/1 | 1021 | applied | 4.14 | committed | 4/4
+c7-10112/1 | 1021 | applied | 4.14 | committed | 4/4
+c1-10194/1 | 1021 | applied | 4.14 | committed | 4/4
+c2-13012/2 | 1021 | applied | 16.08 | committed | 4/4
+c6-13163/1 | 1021 | applied | 16.08 | committed | 4/4
+c0-12949/1 | 1021 | applied | 16.08 | committed | 4/4
+c7-12901/1 | 1021 | applied | 16.08 | committed | 4/4
+c4-12983/1 | 1021 | applied | 16.08 | committed | 4/4
+c5-13041/1 | 1021 | applied | 16.08 | committed | 4/4
+c1-13009/1 | 1021 | applied | 16.08 | committed | 4/4
+c3-10123/1 | 1021 | not applied | 4.14 | committed | 0/4
+c2-10191/2 | 1021 | not applied | 4.14 | committed | 0/4
+c5-10156/1 | 1021 | not applied | 4.14 | committed | 0/4
+c3-12930/2 | 1021 | not applied | 16.08 | committed | 0/4
+unknown 16, retry read the value of a not applied attempt (contradiction): 0, applied attempt not seen by its retry (no evidence): 0

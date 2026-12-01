@@ -1,0 +1,6 @@
+10.89.10.11:4500 fdb1 cluster_controller coordinator grv_proxy storage
+10.89.10.12:4500 fdb2 commit_proxy consistency_scan coordinator data_distributor master ratekeeper storage
+10.89.10.13:4500 fdb3 commit_proxy coordinator log storage
+10.89.10.14:4500 fdb4 log resolver storage
+10.89.10.15:4500 fdb5 commit_proxy log storage
+recovery_state: fully_recovered

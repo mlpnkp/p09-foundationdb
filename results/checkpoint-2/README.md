@@ -12,14 +12,14 @@
 - `demo-20261130-v2/SHA256SUMS` — переносимые SHA-256 исходного и сжатого журналов,
   событий, анализа, записи и replay.
 
-Прогон с marker и финальным состоянием: `demo-20261201-markers-v2` (роль A).
+Прогон с marker и финальным состоянием: `demo-20261201-markers-v3` (роль A).
 
-- `demo-20261201-markers-v2.typescript` — запись терминала, `script -p` для воспроизведения.
-- `demo-20261201-markers-v2/final.jsonl.gz` — финальное состояние 1000 горячих ключей и markers.
-- `demo-20261201-markers-v2/resolution.json`, `resolution.txt` — разрешение `unknown` и
+- `demo-20261201-markers-v3.typescript` — запись терминала, `script -p` для воспроизведения.
+- `demo-20261201-markers-v3/final.jsonl.gz` — финальное состояние 1000 горячих ключей и markers.
+- `demo-20261201-markers-v3/resolution.json`, `resolution.txt` — разрешение `unknown` и
   проверка markers.
-- `demo-20261201-markers-v2/unknown-retries.txt` — сверка marker с чтениями повторов.
-- `demo-20261201-markers-v2/tamper-check.txt` — отказ `resolve` на копии без одного marker.
+- `demo-20261201-markers-v3/unknown-retries.txt` — сверка marker с чтениями повторов.
+- `demo-20261201-markers-v3/tamper-check.txt` — отказ `resolve` на копии без одного marker.
 - Остальные файлы того же состава, что у `demo-20261130-v2`; `SHA256SUMS` включает новые.
 
 Несжатый `journal.jsonl` намеренно исключён из Git из-за размера около 104 МБ и хранится

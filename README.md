@@ -73,4 +73,4 @@ script -q -r results/checkpoint-2/my-run.typescript bash -c './scripts/kt2-run.s
 - Скрипты кластера и проверок: [scripts/](scripts/)
 - Результаты проверок: [results/checks/](results/checks/)
 - Результат сквозного fault-прогона: [results/checkpoint-2/demo-20261130-v2/](results/checkpoint-2/demo-20261130-v2/)
-- Fault-прогон с marker и финальным состоянием: [results/checkpoint-2/demo-20261201-markers-v2/](results/checkpoint-2/demo-20261201-markers-v2/)
+- Fault-прогон с marker и финальным состоянием: [results/checkpoint-2/demo-20261201-markers-v3/](results/checkpoint-2/demo-20261201-markers-v3/)
