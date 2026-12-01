@@ -1,6 +1,6 @@
-HOST_PKGS := ./internal/domain/... ./internal/app/... ./internal/adapter/jsonl/... ./cmd/summary/...
+HOST_PKGS := ./internal/domain/... ./internal/app/... ./internal/adapter/jsonl/... ./cmd/summary/... ./cmd/resolve/...
 
-.PHONY: check fmt vet test lint image test-kt2
+.PHONY: check fmt vet test lint image test-kt2 lint-all
 
 check: fmt vet test lint image
 
@@ -21,3 +21,7 @@ lint:
 
 image:
 	docker build -q -t p09-loadgen .
+
+lint-all:
+	docker build -q --target build -t p09-build .
+	docker run --rm -v "$(CURDIR)":/src -w /src p09-build sh -c 'curl -fsSL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b /tmp v2.11.4 >/dev/null && /tmp/golangci-lint run ./...'

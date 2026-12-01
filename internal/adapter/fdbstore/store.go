@@ -121,6 +121,7 @@ func (s *Store) attempt(tr fdb.Transaction, spec domain.TxnSpec, n int) (domain.
 		tr.Set(s.key(k), []byte(value))
 		a.Writes = append(a.Writes, domain.Observation{Key: k, Value: value})
 	}
+	tr.Set(s.markerKey(domain.AttemptRef{Txn: spec.ID, Number: n}), nil)
 
 	if err := tr.Commit().Get(); err != nil {
 		return finish(a, commitOutcome(err), err), err

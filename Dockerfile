@@ -15,8 +15,8 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd cmd
 COPY internal internal
-RUN go vet ./... && go build -o /out/loadgen ./cmd/loadgen && go build -o /out/summary ./cmd/summary
+RUN go vet ./... && go build -o /out/loadgen ./cmd/loadgen && go build -o /out/summary ./cmd/summary && go build -o /out/resolve ./cmd/resolve
 
 FROM debian:trixie-slim
 COPY --from=build /usr/lib/libfdb_c.so /usr/lib/libfdb_c.so
-COPY --from=build /out/loadgen /out/summary /usr/local/bin/
+COPY --from=build /out/loadgen /out/summary /out/resolve /usr/local/bin/

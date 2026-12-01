@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -27,6 +28,8 @@ type options struct {
 	timeout     time.Duration
 	seed        uint64
 	snapshot    bool
+	final       string
+	settle      time.Duration
 }
 
 func main() {
@@ -48,7 +51,12 @@ func parse() options {
 	flag.DurationVar(&o.timeout, "timeout", 5*time.Second, "timeout of one attempt")
 	flag.Uint64Var(&o.seed, "seed", 1, "seed of the key choice")
 	flag.BoolVar(&o.snapshot, "snapshot", false, "read through snapshot: no read conflicts, may expose non-serializable histories")
+	flag.StringVar(&o.final, "final", "", "final state of hot keys and markers, JSONL (default: <out without .jsonl>.final.jsonl)")
+	flag.DurationVar(&o.settle, "settle", 6*time.Second, "pause after the load before the final read; FDB rejects commits older than 5s")
 	flag.Parse()
+	if o.final == "" {
+		o.final = strings.TrimSuffix(o.out, ".jsonl") + ".final.jsonl"
+	}
 	return o
 }
 
@@ -84,6 +92,25 @@ func run() error {
 	defer cancelRun()
 	cfg := app.LoadConfig{Clients: o.clients, Seed: o.seed, Workload: workload, Snapshot: o.snapshot}
 	runErr := app.RunLoad(runCtx, cfg, store, journal)
+	if err := errors.Join(runErr, journal.Flush(), file.Close()); err != nil {
+		return err
+	}
+	if err := captureFinal(ctx, o, store, workload); err != nil {
+		fmt.Fprintln(os.Stderr, "loadgen: final state not written, the journal is complete:", err)
+	}
+	return nil
+}
 
-	return errors.Join(runErr, journal.Flush(), file.Close())
+func captureFinal(ctx context.Context, o options, store *fdbstore.Store, workload domain.Workload) error {
+	finalCtx, cancel := context.WithTimeout(ctx, o.settle+2*time.Minute)
+	defer cancel()
+	state, err := app.CaptureFinal(finalCtx, o.settle, store, workload)
+	if err != nil {
+		return err
+	}
+	file, err := os.Create(o.final)
+	if err != nil {
+		return fmt.Errorf("create final state %q: %w", o.final, err)
+	}
+	return errors.Join(jsonl.WriteFinal(file, state), file.Close())
 }
