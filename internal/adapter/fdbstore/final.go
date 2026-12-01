@@ -13,24 +13,32 @@ import (
 )
 
 const (
-	markerSpace     = "m/"
-	markerPageLimit = 10000
-	readRetryPause  = 500 * time.Millisecond
+	markerSpace      = "m/"
+	markerPageLimit  = 10000
+	finalReadTimeout = 30 * time.Second
+	timeoutPause     = 500 * time.Millisecond
 )
 
 func (s *Store) markerKey(ref domain.AttemptRef) fdb.Key {
-	return fdb.Key(s.prefix + markerSpace + ref.String())
+	return s.key(domain.Key(markerSpace + ref.String()))
 }
 
 func (s *Store) ReadFinal(ctx context.Context, w domain.Workload) (domain.FinalState, error) {
+	keys := make([]domain.Key, 0, w.HotKeys())
+	for i := range w.HotKeys() {
+		keys = append(keys, w.Key(i))
+	}
 	var state domain.FinalState
-	err := s.retryRead(ctx, func() error {
-		version, keys, err := s.readHotKeys(w)
-		state.ReadVersion, state.Keys = version, keys
+	err := s.readTransact(ctx, func(tr fdb.Transaction) error {
+		var err error
+		if state.ReadVersion, err = tr.GetReadVersion().Get(); err != nil {
+			return err
+		}
+		state.Keys, err = s.read(tr, keys)
 		return err
 	})
 	if err != nil {
-		return domain.FinalState{}, fmt.Errorf("read hot keys: %w", err)
+		return domain.FinalState{}, fmt.Errorf("read %d hot keys: %w", len(keys), err)
 	}
 	if state.Markers, err = s.readMarkers(ctx); err != nil {
 		return domain.FinalState{}, err
@@ -38,41 +46,20 @@ func (s *Store) ReadFinal(ctx context.Context, w domain.Workload) (domain.FinalS
 	return state, nil
 }
 
-func (s *Store) readHotKeys(w domain.Workload) (int64, []domain.Observation, error) {
-	tr, err := s.newTxn()
-	if err != nil {
-		return 0, nil, err
-	}
-	defer tr.Cancel()
-	version, err := tr.GetReadVersion().Get()
-	if err != nil {
-		return 0, nil, err
-	}
-	futures := make([]fdb.FutureByteSlice, 0, w.HotKeys())
-	for i := range w.HotKeys() {
-		futures = append(futures, tr.Get(s.key(w.Key(i))))
-	}
-	keys := make([]domain.Observation, 0, w.HotKeys())
-	for i, f := range futures {
-		v, err := f.Get()
-		if err != nil {
-			return 0, nil, err
-		}
-		keys = append(keys, domain.Observation{Key: w.Key(i), Value: domain.Value(v)})
-	}
-	return version, keys, nil
-}
-
 func (s *Store) readMarkers(ctx context.Context) ([]domain.AttemptRef, error) {
 	space := s.prefix + markerSpace
+	whole, err := fdb.PrefixRange([]byte(space))
+	if err != nil {
+		return nil, fmt.Errorf("range of markers %q: %w", space, err)
+	}
 	begin := fdb.Key(space)
-	end := fdb.Key(space + "\xff")
 	var markers []domain.AttemptRef
 	for {
 		var page []fdb.KeyValue
-		err := s.retryRead(ctx, func() error {
+		err := s.readTransact(ctx, func(tr fdb.Transaction) error {
 			var err error
-			page, err = s.readPage(begin, end)
+			r := fdb.KeyRange{Begin: begin, End: whole.End}
+			page, err = tr.GetRange(r, fdb.RangeOptions{Limit: markerPageLimit}).GetSliceWithError()
 			return err
 		})
 		if err != nil {
@@ -88,35 +75,25 @@ func (s *Store) readMarkers(ctx context.Context) ([]domain.AttemptRef, error) {
 		if len(page) < markerPageLimit {
 			return markers, nil
 		}
-		begin = append(fdb.Key(nil), page[len(page)-1].Key...)
-		begin = append(begin, 0)
+		begin = append(append(fdb.Key(nil), page[len(page)-1].Key...), 0)
 	}
 }
 
-func (s *Store) readPage(begin, end fdb.Key) ([]fdb.KeyValue, error) {
-	tr, err := s.newTxn()
-	if err != nil {
-		return nil, err
-	}
-	defer tr.Cancel()
-	r := fdb.KeyRange{Begin: begin, End: end}
-	return tr.GetRange(r, fdb.RangeOptions{Limit: markerPageLimit}).GetSliceWithError()
-}
-
-func (s *Store) retryRead(ctx context.Context, read func() error) error {
+func (s *Store) readTransact(ctx context.Context, read func(fdb.Transaction) error) error {
 	for {
-		err := read()
-		if err == nil {
-			return nil
-		}
-		fe, ok := errors.AsType[fdb.Error](err)
-		if !ok {
+		_, err := s.db.Transact(func(tr fdb.Transaction) (any, error) {
+			if err := tr.Options().SetTimeout(finalReadTimeout.Milliseconds()); err != nil {
+				return nil, err
+			}
+			return nil, read(tr)
+		})
+		if !timedOut(err) {
 			return err
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("last fdb error %d: %w", fe.Code, errors.Join(err, ctx.Err()))
-		case <-time.After(readRetryPause):
+			return errors.Join(err, ctx.Err())
+		case <-time.After(timeoutPause):
 		}
 	}
 }

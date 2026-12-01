@@ -14,28 +14,49 @@ var ErrBadAttemptRef = errors.New("bad attempt ref")
 const MaxTxnLifeVersions = 5_000_000
 
 type AttemptRef struct {
-	Txn    TxnID
-	Number int
+	txn    TxnID
+	number int
 }
 
-func (r AttemptRef) String() string {
-	return fmt.Sprintf("%s/%d", r.Txn, r.Number)
+func NewAttemptRef(txn TxnID, number int) (AttemptRef, error) {
+	if txn == "" || strings.ContainsRune(string(txn), '/') || number < 1 {
+		return AttemptRef{}, fmt.Errorf("txn %q attempt %d: %w", txn, number, ErrBadAttemptRef)
+	}
+	return AttemptRef{txn: txn, number: number}, nil
 }
 
 func ParseAttemptRef(s string) (AttemptRef, error) {
 	i := strings.LastIndexByte(s, '/')
-	if i <= 0 {
+	if i < 0 {
 		return AttemptRef{}, fmt.Errorf("parse %q: %w", s, ErrBadAttemptRef)
 	}
 	n, err := strconv.Atoi(s[i+1:])
-	if err != nil || n < 1 || strconv.Itoa(n) != s[i+1:] {
+	if err != nil || strconv.Itoa(n) != s[i+1:] {
 		return AttemptRef{}, fmt.Errorf("parse %q: %w", s, ErrBadAttemptRef)
 	}
-	return AttemptRef{Txn: TxnID(s[:i]), Number: n}, nil
+	return NewAttemptRef(TxnID(s[:i]), n)
+}
+
+func (r AttemptRef) Txn() TxnID { return r.txn }
+
+func (r AttemptRef) Number() int { return r.number }
+
+func (r AttemptRef) String() string {
+	return fmt.Sprintf("%s/%d", r.txn, r.number)
+}
+
+func (r AttemptRef) Value() Value { return Value(r.String()) }
+
+func (r AttemptRef) compare(o AttemptRef) int {
+	return cmp.Or(cmp.Compare(r.txn, o.txn), cmp.Compare(r.number, o.number))
+}
+
+func (s TxnSpec) Ref(attempt int) AttemptRef {
+	return AttemptRef{txn: s.ID, number: attempt}
 }
 
 func (a *Attempt) Ref() AttemptRef {
-	return AttemptRef{Txn: a.Txn, Number: a.Number}
+	return AttemptRef{txn: a.Txn, number: a.Number}
 }
 
 type FinalState struct {
@@ -46,18 +67,21 @@ type FinalState struct {
 
 type Resolution struct {
 	CommittedAttempts      int
+	MaxAttemptReadVersion  int64
 	UnknownApplied         []AttemptRef
 	UnknownNotApplied      []AttemptRef
+	UnknownUnresolved      []AttemptRef
 	CommittedWithoutMarker []AttemptRef
 	RejectedWithMarker     []AttemptRef
 	OrphanMarkers          []AttemptRef
-	UnknownUnresolved      []AttemptRef
 	UnrecognizedOutcome    []AttemptRef
+	UnmarkedFinalValues    []Observation
+	DoubleApplied          []TxnID
 }
 
 func (r *Resolution) Consistent() bool {
 	return len(r.CommittedWithoutMarker) == 0 && len(r.RejectedWithMarker) == 0 &&
-		len(r.OrphanMarkers) == 0 && len(r.UnrecognizedOutcome) == 0
+		len(r.OrphanMarkers) == 0 && len(r.UnrecognizedOutcome) == 0 && len(r.UnmarkedFinalValues) == 0
 }
 
 func (r *Resolution) Conclusive() bool {
@@ -71,35 +95,50 @@ func Resolve(history []Attempt, state FinalState) Resolution {
 	}
 	var r Resolution
 	journaled := make(map[AttemptRef]bool, len(history))
+	written := make(map[Observation]bool)
+	applied := make(map[TxnID]int)
 	for i := range history {
 		a := &history[i]
 		ref := a.Ref()
 		journaled[ref] = true
+		r.MaxAttemptReadVersion = max(r.MaxAttemptReadVersion, a.ReadVersion)
 		settled := state.ReadVersion > a.ReadVersion+MaxTxnLifeVersions
-		r.classify(a.Outcome, ref, present[ref], settled)
+		if r.classify(a.Outcome, ref, present[ref], settled) {
+			applied[a.Txn]++
+			for _, w := range a.Writes {
+				written[w] = true
+			}
+		}
 	}
 	for _, m := range state.Markers {
 		if !journaled[m] {
 			r.OrphanMarkers = append(r.OrphanMarkers, m)
 		}
 	}
-	slices.SortFunc(r.OrphanMarkers, func(a, b AttemptRef) int {
-		return cmp.Compare(a.String(), b.String())
-	})
+	slices.SortFunc(r.OrphanMarkers, AttemptRef.compare)
+	for txn, n := range applied {
+		if n > 1 {
+			r.DoubleApplied = append(r.DoubleApplied, txn)
+		}
+	}
+	slices.Sort(r.DoubleApplied)
+	r.UnmarkedFinalValues = unmarkedFinalValues(state.Keys, present, written)
 	return r
 }
 
-func (r *Resolution) classify(o Outcome, ref AttemptRef, marked, settled bool) {
+func (r *Resolution) classify(o Outcome, ref AttemptRef, marked, settled bool) bool {
 	switch o {
 	case OutcomeCommitted:
 		r.CommittedAttempts++
 		if !marked {
 			r.CommittedWithoutMarker = append(r.CommittedWithoutMarker, ref)
 		}
+		return true
 	case OutcomeUnknown:
 		switch {
 		case marked:
 			r.UnknownApplied = append(r.UnknownApplied, ref)
+			return true
 		case settled:
 			r.UnknownNotApplied = append(r.UnknownNotApplied, ref)
 		default:
@@ -112,20 +151,17 @@ func (r *Resolution) classify(o Outcome, ref AttemptRef, marked, settled bool) {
 	default:
 		r.UnrecognizedOutcome = append(r.UnrecognizedOutcome, ref)
 	}
+	return false
 }
 
-func UnmarkedFinalValues(s FinalState) []Observation {
-	present := make(map[AttemptRef]bool, len(s.Markers))
-	for _, m := range s.Markers {
-		present[m] = true
-	}
+func unmarkedFinalValues(keys []Observation, present map[AttemptRef]bool, written map[Observation]bool) []Observation {
 	var unmarked []Observation
-	for _, o := range s.Keys {
+	for _, o := range keys {
 		if o.Value == "" {
 			continue
 		}
 		writer, err := ParseAttemptRef(string(o.Value))
-		if err != nil || !present[writer] {
+		if err != nil || !present[writer] || !written[o] {
 			unmarked = append(unmarked, o)
 		}
 	}

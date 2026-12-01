@@ -186,6 +186,9 @@ fi
 wait "$load_pid"
 load_pid=""
 cp "$root/results/runs/$name.jsonl" "$out/journal.jsonl"
+if [[ -f "$root/results/runs/$name.final.jsonl" ]]; then
+  cp "$root/results/runs/$name.final.jsonl" "$out/final.jsonl"
+fi
 "$root/scripts/roles.sh" >"$out/roles-after-recovery.txt"
 
 echo "[7/7] Analyze recovery windows"

@@ -46,10 +46,12 @@ func (s *Store) Clear(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	begin := fdb.Key(s.prefix)
-	end := fdb.Key(s.prefix + "\xff")
-	_, err := s.db.Transact(func(t fdb.Transaction) (any, error) {
-		t.ClearRange(fdb.KeyRange{Begin: begin, End: end})
+	whole, err := fdb.PrefixRange([]byte(s.prefix))
+	if err != nil {
+		return fmt.Errorf("range of prefix %q: %w", s.prefix, err)
+	}
+	_, err = s.db.Transact(func(t fdb.Transaction) (any, error) {
+		t.ClearRange(whole)
 		return nil, nil
 	})
 	if err != nil {
@@ -111,17 +113,18 @@ func (s *Store) attempt(tr fdb.Transaction, spec domain.TxnSpec, n int) (domain.
 	}
 	a.ReadVersion = rv
 
-	if a.Reads, err = s.read(tr, spec); err != nil {
+	if a.Reads, err = s.read(readerOf(tr, spec.Snapshot), spec.Keys); err != nil {
 		return finish(a, domain.OutcomeAborted, err), err
 	}
 
-	value := spec.Value(n)
+	ref := spec.Ref(n)
+	value := ref.Value()
 	a.Writes = make([]domain.Observation, 0, len(spec.Keys))
 	for _, k := range spec.Keys {
 		tr.Set(s.key(k), []byte(value))
 		a.Writes = append(a.Writes, domain.Observation{Key: k, Value: value})
 	}
-	tr.Set(s.markerKey(domain.AttemptRef{Txn: spec.ID, Number: n}), nil)
+	tr.Set(s.markerKey(ref), nil)
 
 	if err := tr.Commit().Get(); err != nil {
 		return finish(a, commitOutcome(err), err), err
@@ -132,22 +135,25 @@ func (s *Store) attempt(tr fdb.Transaction, spec domain.TxnSpec, n int) (domain.
 	return finish(a, domain.OutcomeCommitted, nil), nil
 }
 
-func (s *Store) read(tr fdb.Transaction, spec domain.TxnSpec) ([]domain.Observation, error) {
-	var rt fdb.ReadTransaction = tr
-	if spec.Snapshot {
-		rt = tr.Snapshot()
+func readerOf(tr fdb.Transaction, snapshot bool) fdb.ReadTransaction {
+	if snapshot {
+		return tr.Snapshot()
 	}
-	futures := make([]fdb.FutureByteSlice, 0, len(spec.Keys))
-	for _, k := range spec.Keys {
+	return tr
+}
+
+func (s *Store) read(rt fdb.ReadTransaction, keys []domain.Key) ([]domain.Observation, error) {
+	futures := make([]fdb.FutureByteSlice, 0, len(keys))
+	for _, k := range keys {
 		futures = append(futures, rt.Get(s.key(k)))
 	}
-	reads := make([]domain.Observation, 0, len(spec.Keys))
+	reads := make([]domain.Observation, 0, len(keys))
 	for i, f := range futures {
 		v, err := f.Get()
 		if err != nil {
 			return reads, err
 		}
-		reads = append(reads, domain.Observation{Key: spec.Keys[i], Value: domain.Value(v)})
+		reads = append(reads, domain.Observation{Key: keys[i], Value: domain.Value(v)})
 	}
 	return reads, nil
 }

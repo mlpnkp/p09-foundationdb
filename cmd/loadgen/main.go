@@ -82,6 +82,9 @@ func run() error {
 		return err
 	}
 
+	if err := os.Remove(o.final); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("remove stale final state %q: %w", o.final, err)
+	}
 	file, err := os.Create(o.out)
 	if err != nil {
 		return fmt.Errorf("create journal %q: %w", o.out, err)
@@ -108,9 +111,5 @@ func captureFinal(ctx context.Context, o options, store *fdbstore.Store, workloa
 	if err != nil {
 		return err
 	}
-	file, err := os.Create(o.final)
-	if err != nil {
-		return fmt.Errorf("create final state %q: %w", o.final, err)
-	}
-	return errors.Join(jsonl.WriteFinal(file, state), file.Close())
+	return jsonl.WriteFinalFile(o.final, state)
 }

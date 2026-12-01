@@ -13,6 +13,8 @@ results/checkpoint-2/demo-20261130.typescript
 # os
 .DS_Store
 results/checkpoint-2/*/final.jsonl
-# First marker run kept locally: produced before the version-window check in resolve.
+# Earlier marker runs kept locally: produced before the final review fixes, see nis/checkpoints/02.md.
 results/checkpoint-2/demo-20261201-markers/
 results/checkpoint-2/demo-20261201-markers.typescript
+results/checkpoint-2/demo-20261201-markers-v2/
+results/checkpoint-2/demo-20261201-markers-v2.typescript

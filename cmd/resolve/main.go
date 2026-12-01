@@ -31,6 +31,7 @@ type report struct {
 	RejectedWithMarker     []string `json:"rejected_with_marker"`
 	OrphanMarkers          []string `json:"orphan_markers"`
 	UnmarkedFinalValues    []string `json:"unmarked_final_values"`
+	DoubleApplied          []string `json:"double_applied_txns"`
 	UnknownUnresolved      []string `json:"unknown_unresolved"`
 	UnrecognizedOutcome    []string `json:"unrecognized_outcome"`
 	MaxAttemptReadVersion  int64    `json:"max_attempt_read_version"`
@@ -51,11 +52,11 @@ func run() error {
 	outPath := flag.String("out", "", "resolution report, JSON")
 	flag.Parse()
 
-	history, err := readJournal(*journalPath)
+	history, err := jsonl.ReadAllFile(*journalPath)
 	if err != nil {
 		return err
 	}
-	state, err := readFinal(*finalPath)
+	state, err := jsonl.ReadFinalFile(*finalPath)
 	if err != nil {
 		return err
 	}
@@ -77,20 +78,19 @@ func run() error {
 }
 
 func newReport(journalPath, finalPath string, history []domain.Attempt, state *domain.FinalState, res *domain.Resolution) report {
-	var maxRead int64
-	for i := range history {
-		maxRead = max(maxRead, history[i].ReadVersion)
-	}
 	written := 0
 	for _, o := range state.Keys {
 		if o.Value != "" {
 			written++
 		}
 	}
-	unmarkedValues := domain.UnmarkedFinalValues(*state)
-	unmarked := make([]string, 0, len(unmarkedValues))
-	for _, o := range unmarkedValues {
+	unmarked := make([]string, 0, len(res.UnmarkedFinalValues))
+	for _, o := range res.UnmarkedFinalValues {
 		unmarked = append(unmarked, fmt.Sprintf("%s=%s", o.Key, o.Value))
+	}
+	double := make([]string, 0, len(res.DoubleApplied))
+	for _, txn := range res.DoubleApplied {
+		double = append(double, string(txn))
 	}
 	return report{
 		Journal: journalPath, Final: finalPath,
@@ -102,10 +102,11 @@ func newReport(journalPath, finalPath string, history []domain.Attempt, state *d
 		RejectedWithMarker:     names(res.RejectedWithMarker),
 		OrphanMarkers:          names(res.OrphanMarkers),
 		UnmarkedFinalValues:    unmarked,
+		DoubleApplied:          double,
 		UnknownUnresolved:      names(res.UnknownUnresolved),
 		UnrecognizedOutcome:    names(res.UnrecognizedOutcome),
-		MaxAttemptReadVersion:  maxRead,
-		Consistent:             res.Consistent() && len(unmarked) == 0,
+		MaxAttemptReadVersion:  res.MaxAttemptReadVersion,
+		Consistent:             res.Consistent(),
 		Conclusive:             res.Conclusive(),
 	}
 }
@@ -119,37 +120,13 @@ func names(refs []domain.AttemptRef) []string {
 }
 
 func printReport(r *report) {
-	fmt.Printf("%s\n  attempts %d, committed %d, markers %d\n  unknown applied %d, unknown not applied %d, unknown unresolved %d\n  committed without marker %d, rejected with marker %d, orphan markers %d, unrecognized outcome %d\n  hot keys %d (written %d, written by an attempt without marker %d), final read version %d (max attempt read version %d, need a gap over %d)\n  consistent %t, conclusive %t\n",
+	fmt.Printf("%s\n  attempts %d, committed %d, markers %d\n  unknown applied %d, unknown not applied %d, unknown unresolved %d\n  committed without marker %d, rejected with marker %d, orphan markers %d, unrecognized outcome %d\n  hot keys %d (written %d, not written by an applied attempt %d), final read version %d (max attempt read version %d, need a gap over %d)\n  logical txns applied twice %d\n  consistent %t, conclusive %t\n",
 		r.Journal, r.Attempts, r.CommittedAttempts, r.Markers,
 		len(r.UnknownApplied), len(r.UnknownNotApplied), len(r.UnknownUnresolved),
 		len(r.CommittedWithoutMarker), len(r.RejectedWithMarker), len(r.OrphanMarkers), len(r.UnrecognizedOutcome),
 		r.HotKeys, r.HotKeysWritten, len(r.UnmarkedFinalValues),
 		r.FinalReadVersion, r.MaxAttemptReadVersion, domain.MaxTxnLifeVersions,
-		r.Consistent, r.Conclusive)
-}
-
-func readJournal(path string) ([]domain.Attempt, error) {
-	file, err := os.Open(path) //nolint:gosec // the journal path is the command's argument
-	if err != nil {
-		return nil, fmt.Errorf("open journal %q: %w", path, err)
-	}
-	history, readErr := jsonl.ReadAll(file)
-	if err := errors.Join(readErr, file.Close()); err != nil {
-		return nil, fmt.Errorf("read journal %q: %w", path, err)
-	}
-	return history, nil
-}
-
-func readFinal(path string) (domain.FinalState, error) {
-	file, err := os.Open(path) //nolint:gosec // the final state path is the command's argument
-	if err != nil {
-		return domain.FinalState{}, fmt.Errorf("open final state %q: %w", path, err)
-	}
-	state, readErr := jsonl.ReadFinal(file)
-	if err := errors.Join(readErr, file.Close()); err != nil {
-		return domain.FinalState{}, fmt.Errorf("read final state %q: %w", path, err)
-	}
-	return state, nil
+		len(r.DoubleApplied), r.Consistent, r.Conclusive)
 }
 
 func writeReport(path string, r *report) error {

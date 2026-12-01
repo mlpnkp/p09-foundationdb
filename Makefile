@@ -24,4 +24,4 @@ image:
 
 lint-all:
 	docker build -q --target build -t p09-build .
-	docker run --rm -v "$(CURDIR)":/src -w /src p09-build sh -c 'curl -fsSL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b /tmp v2.11.4 >/dev/null && /tmp/golangci-lint run ./...'
+	docker run --rm -v "$(CURDIR)":/src -w /src p09-build sh -c 'GOBIN=/tmp go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.11.4 && /tmp/golangci-lint run ./...'

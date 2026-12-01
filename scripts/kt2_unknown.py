@@ -16,12 +16,16 @@ import json
 import sys
 from pathlib import Path
 
+from kt2_analyze import event_by_name, read_jsonl
+
 
 def main(run: Path) -> int:
-    rows = [json.loads(line) for line in open(run / "journal.jsonl", encoding="utf-8")]
-    resolution = json.load(open(run / "resolution.json", encoding="utf-8"))
-    events = {e["event"]: e["time_ns"] for e in map(json.loads, open(run / "events.jsonl", encoding="utf-8"))}
-    kill, restart = events["kill_confirmed"], events["restart"]
+    rows = read_jsonl(run / "journal.jsonl")
+    with (run / "resolution.json").open(encoding="utf-8") as source:
+        resolution = json.load(source)
+    events = read_jsonl(run / "events.jsonl")
+    kill = event_by_name(events, "kill_confirmed")["time_ns"]
+    restart = event_by_name(events, "restart")["time_ns"]
     attempts = collections.defaultdict(dict)
     for row in rows:
         attempts[row["txn"]][row["attempt"]] = row
@@ -35,8 +39,9 @@ def main(run: Path) -> int:
             txn, number = ref.rsplit("/", 1)
             first = attempts[txn][int(number)]
             retry = attempts[txn].get(int(number) + 1)
-            seen = sum(1 for o in retry["reads"] if o.get("v") == ref) if retry else 0
-            total = len(retry["reads"]) if retry else 0
+            reads = retry["reads"] if retry else []
+            seen = sum(1 for o in reads if o.get("v") == ref)
+            total = len(reads)
             if seen > 0 and not applied:
                 contradictions += 1
             if seen == 0 and applied:

@@ -1,9 +1,0 @@
-{"event": "preflight", "time_ns": 1796107530397122000, "status": "fully_recovered"}
-{"event": "canaries_written", "time_ns": 1796107530833526000, "total": 100}
-{"event": "load_started", "time_ns": 1796107530867162000, "pid": 53932}
-{"event": "kill_requested", "time_ns": 1796107571377630000, "victim": "fdb3", "address": "10.89.10.13:4500", "roles": "coordinator log resolver storage"}
-{"event": "kill_confirmed", "time_ns": 1796107571608559000, "victim": "fdb3", "address": "10.89.10.13:4500", "roles": "coordinator log resolver storage"}
-{"event": "probe_write_committed", "time_ns": 1796107579544709000}
-{"event": "restart", "time_ns": 1796107587672604000, "victim": "fdb3"}
-{"event": "fully_recovered_after_restart", "time_ns": 1796107595490796000}
-{"event": "canary_check", "time_ns": 1796107611321522000, "total": 100, "missing": 0}

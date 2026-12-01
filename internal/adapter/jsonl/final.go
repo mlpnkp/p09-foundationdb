@@ -29,17 +29,17 @@ type finalLine struct {
 func WriteFinal(w io.Writer, s domain.FinalState) error {
 	buf := bufio.NewWriter(w)
 	enc := json.NewEncoder(buf)
-	lines := make([]finalLine, 0, 1+len(s.Keys)+len(s.Markers))
-	lines = append(lines, finalLine{Type: lineMeta, ReadVersion: s.ReadVersion})
+	if err := enc.Encode(finalLine{Type: lineMeta, ReadVersion: s.ReadVersion}); err != nil {
+		return fmt.Errorf("encode final meta: %w", err)
+	}
 	for _, o := range s.Keys {
-		lines = append(lines, finalLine{Type: lineKey, Key: string(o.Key), Value: string(o.Value)})
+		if err := enc.Encode(finalLine{Type: lineKey, Key: string(o.Key), Value: string(o.Value)}); err != nil {
+			return fmt.Errorf("encode final key %q: %w", o.Key, err)
+		}
 	}
 	for _, m := range s.Markers {
-		lines = append(lines, finalLine{Type: lineMarker, Marker: m.String()})
-	}
-	for i := range lines {
-		if err := enc.Encode(&lines[i]); err != nil {
-			return fmt.Errorf("encode final line %d: %w", i+1, err)
+		if err := enc.Encode(finalLine{Type: lineMarker, Marker: m.String()}); err != nil {
+			return fmt.Errorf("encode marker %s: %w", m, err)
 		}
 	}
 	if err := buf.Flush(); err != nil {
@@ -48,35 +48,58 @@ func WriteFinal(w io.Writer, s domain.FinalState) error {
 	return nil
 }
 
+type finalReader struct {
+	state   domain.FinalState
+	hasMeta bool
+	keys    map[domain.Key]bool
+	markers map[domain.AttemptRef]bool
+}
+
 func ReadFinal(r io.Reader) (domain.FinalState, error) {
-	var s domain.FinalState
+	fr := finalReader{keys: make(map[domain.Key]bool), markers: make(map[domain.AttemptRef]bool)}
 	dec := json.NewDecoder(r)
 	for n := 1; dec.More(); n++ {
 		var line finalLine
 		if err := dec.Decode(&line); err != nil {
 			return domain.FinalState{}, fmt.Errorf("decode final line %d: %w", n, err)
 		}
-		if err := line.applyTo(&s, n); err != nil {
-			return domain.FinalState{}, err
+		if err := fr.apply(&line); err != nil {
+			return domain.FinalState{}, fmt.Errorf("final line %d: %w", n, err)
 		}
 	}
-	return s, nil
+	if !fr.hasMeta {
+		return domain.FinalState{}, fmt.Errorf("no meta line: %w", ErrBadFinalLine)
+	}
+	return fr.state, nil
 }
 
-func (l *finalLine) applyTo(s *domain.FinalState, n int) error {
+func (fr *finalReader) apply(l *finalLine) error {
 	switch l.Type {
 	case lineMeta:
-		s.ReadVersion = l.ReadVersion
+		if fr.hasMeta {
+			return fmt.Errorf("second meta line: %w", ErrBadFinalLine)
+		}
+		fr.hasMeta = true
+		fr.state.ReadVersion = l.ReadVersion
 	case lineKey:
-		s.Keys = append(s.Keys, domain.Observation{Key: domain.Key(l.Key), Value: domain.Value(l.Value)})
+		k := domain.Key(l.Key)
+		if fr.keys[k] {
+			return fmt.Errorf("key %q repeated: %w", k, ErrBadFinalLine)
+		}
+		fr.keys[k] = true
+		fr.state.Keys = append(fr.state.Keys, domain.Observation{Key: k, Value: domain.Value(l.Value)})
 	case lineMarker:
 		ref, err := domain.ParseAttemptRef(l.Marker)
 		if err != nil {
-			return fmt.Errorf("final line %d: %w", n, err)
+			return fmt.Errorf("marker %q: %w", l.Marker, errors.Join(ErrBadFinalLine, err))
 		}
-		s.Markers = append(s.Markers, ref)
+		if fr.markers[ref] {
+			return fmt.Errorf("marker %s repeated: %w", ref, ErrBadFinalLine)
+		}
+		fr.markers[ref] = true
+		fr.state.Markers = append(fr.state.Markers, ref)
 	default:
-		return fmt.Errorf("final line %d type %q: %w", n, l.Type, ErrBadFinalLine)
+		return fmt.Errorf("type %q: %w", l.Type, ErrBadFinalLine)
 	}
 	return nil
 }
