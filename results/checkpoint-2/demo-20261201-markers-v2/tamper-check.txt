@@ -1,0 +1,8 @@
+resolve: markers disagree with the journal
+/run/journal.jsonl
+  attempts 231212, committed 215305, markers 215306
+  unknown applied 2, unknown not applied 13, unknown unresolved 0
+  committed without marker 1, rejected with marker 0, orphan markers 0, unrecognized outcome 0
+  hot keys 1000 (written 1000, written by an attempt without marker 0), final read version 312947686 (max attempt read version 307019254, need a gap over 5000000)
+  consistent false, conclusive true
+removed marker c6-0/1: resolve failed as expected

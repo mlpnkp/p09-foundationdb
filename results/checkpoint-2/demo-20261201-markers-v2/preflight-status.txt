@@ -1,0 +1,41 @@
+Using cluster file `/var/fdb/fdb.cluster'.
+
+Unable to retrieve all status information.
+
+Configuration:
+  Redundancy mode        - double
+  Storage engine         - ssd-2
+  Log engine             - ssd-2
+  Coordinators           - 3
+  Usable Regions         - 1
+
+Cluster:
+  FoundationDB processes - 5
+  Zones                  - 5
+  Machines               - 5
+  Memory availability    - 4.9 GB per process on machine with least available
+  Fault Tolerance        - 1 machines
+  Server time            - 12/01/26 06:45:30
+
+Data:
+  Replication health     - unknown
+  Moving data            - unknown
+  Sum of key-value sizes - unknown
+  System keyspace sizes  - unknown
+  Disk space used        - unknown
+
+Operating space:
+  Unable to retrieve operating space status
+
+Workload:
+  Read rate              - 0 Hz
+  Write rate             - unknown
+  Transactions started   - unknown
+  Transactions committed - unknown
+  Conflict rate          - unknown
+
+Backup and DR:
+  Running backups        - 0
+  Running DRs            - 0
+
+Client time: 12/01/26 06:45:30

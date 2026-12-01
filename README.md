@@ -41,6 +41,14 @@ script -q -r results/checkpoint-2/my-run.typescript ./scripts/kt2-run.sh my-run
 script -p results/checkpoint-2/my-run.typescript   # воспроизвести запись терминала
 ```
 
+Прогон с разрешением исходов `unknown` (роль A): генератор пишет marker каждой попытки и
+финальное состояние горячих ключей, `kt2-resolve.sh` разрешает `unknown`, проверяет markers
+и отвергает испорченную копию финального состояния.
+
+```text
+script -q -r results/checkpoint-2/my-run.typescript bash -c './scripts/kt2-run.sh my-run && ./scripts/kt2-resolve.sh my-run'
+```
+
 По умолчанию сценарий использует отдельные `COMPOSE_PROJECT_NAME=p09-fdb-kt2` и подсеть
 `10.89.10.0/24`, поэтому не останавливает обычный кластер `p09-fdb`. Параметры можно
 изменить переменными `DURATION`, `KILL_AFTER`, `RESTART_AFTER`, `HOT_KEYS`, `SEED` и
@@ -65,3 +73,4 @@ script -p results/checkpoint-2/my-run.typescript   # воспроизвести 
 - Скрипты кластера и проверок: [scripts/](scripts/)
 - Результаты проверок: [results/checks/](results/checks/)
 - Результат сквозного fault-прогона: [results/checkpoint-2/demo-20261130-v2/](results/checkpoint-2/demo-20261130-v2/)
+- Fault-прогон с marker и финальным состоянием: [results/checkpoint-2/demo-20261201-markers-v2/](results/checkpoint-2/demo-20261201-markers-v2/)

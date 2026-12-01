@@ -1,0 +1,6 @@
+/runs/demo-20261201-markers-v2.jsonl
+  txns 215305, committed 215305, attempts 231212
+  conflicts 15892 (6.9% of attempts), unknown 15, aborted 0
+  retried txns 14621 (6.8% of committed), retries per txn 0.074
+  throughput 1957.3 txn/s, average concurrency 7.12
+  latency p50 2.954208ms, p95 10.284083ms, p99 16.873958ms
