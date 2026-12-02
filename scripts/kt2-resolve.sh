@@ -47,5 +47,5 @@ echo "[3/3] Cross-check unknown attempts against their retries"
 python3 "$root/scripts/kt2_unknown.py" "$out" | tee "$out/unknown-retries.txt"
 
 gzip -9 -n -c "$out/final.jsonl" >"$out/final.jsonl.gz"
-(cd "$out" && find . -maxdepth 1 -type f ! -name SHA256SUMS | sed 's|^\./||' | sort | xargs shasum -a 256 >SHA256SUMS)
+(cd "$out" && find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name run.log | sed 's|^\./||' | sort | xargs shasum -a 256 >SHA256SUMS)
 echo "Artifacts: $out"
