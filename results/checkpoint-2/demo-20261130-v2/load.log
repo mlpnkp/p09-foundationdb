@@ -1,0 +1,6 @@
+/runs/demo-20261130-v2.jsonl
+  txns 219595, committed 219594, attempts 235651
+  conflicts 16042 (6.8% of attempts), unknown 15, aborted 0
+  retried txns 14849 (6.8% of committed), retries per txn 0.073
+  throughput 1996.3 txn/s, average concurrency 7.06
+  latency p50 2.764066ms, p95 9.908929ms, p99 16.543941ms

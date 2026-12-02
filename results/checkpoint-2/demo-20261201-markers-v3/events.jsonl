@@ -1,0 +1,8 @@
+{"event": "preflight", "time_ns": 1796109501416269000, "status": "fully_recovered"}
+{"event": "canaries_written", "time_ns": 1796109501848071000, "total": 100}
+{"event": "load_started", "time_ns": 1796109501880931000, "pid": 62932}
+{"event": "kill_requested", "time_ns": 1796109542396889000, "victim": "fdb3", "address": "10.89.10.13:4500", "roles": "commit_proxy coordinator log storage"}
+{"event": "kill_confirmed", "time_ns": 1796109542626653000, "victim": "fdb3", "address": "10.89.10.13:4500", "roles": "commit_proxy coordinator log storage"}
+{"event": "restart", "time_ns": 1796109557305678000, "victim": "fdb3"}
+{"event": "fully_recovered_after_restart", "time_ns": 1796109565751165000}
+{"event": "canary_check", "time_ns": 1796109582578513000, "total": 100, "missing": 0}

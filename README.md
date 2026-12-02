@@ -26,6 +26,35 @@ scripts/cluster-down.sh           # остановить кластер и уд�
 make check                        # gofmt, vet, тесты, линтер, сборка образа
 ```
 
+## Сквозной сценарий второй контрольной точки
+
+Сценарий роли B поднимает отдельный пяти-процессный кластер, записывает 100 контрольных
+значений, запускает 110 секунд нагрузки, на 40-й секунде выбирает текущий процесс с ролью
+`log` и отправляет ему `SIGKILL`. Процесс возвращается через 15 секунд. Скрипт фиксирует
+роли процесса, отдельную подтверждённую запись после отказа, `fully_recovered`,
+10-секундные окна throughput и сохранность контрольных значений.
+
+```text
+make test-kt2
+mkdir -p results/checkpoint-2
+script -q -r results/checkpoint-2/my-run.typescript ./scripts/kt2-run.sh my-run
+script -p results/checkpoint-2/my-run.typescript   # воспроизвести запись терминала
+```
+
+Прогон с разрешением исходов `unknown` (роль A): генератор пишет marker каждой попытки и
+финальное состояние горячих ключей, `kt2-resolve.sh` разрешает `unknown`, проверяет markers
+и отвергает испорченную копию финального состояния.
+
+```text
+script -q -r results/checkpoint-2/my-run.typescript bash -c './scripts/kt2-run.sh my-run && ./scripts/kt2-resolve.sh my-run'
+```
+
+По умолчанию сценарий использует отдельные `COMPOSE_PROJECT_NAME=p09-fdb-kt2` и подсеть
+`10.89.10.0/24`, поэтому не останавливает обычный кластер `p09-fdb`. Параметры можно
+изменить переменными `DURATION`, `KILL_AFTER`, `RESTART_AFTER`, `HOT_KEYS`, `SEED` и
+`CANARIES`. Полный журнал сохраняется в gzip и сверяется по SHA-256; рядом лежат пример
+строк, события и обработанная таблица.
+
 Генератор и формат журнала описаны в [docs/DESIGN.md](docs/DESIGN.md).
 
 Технические проверки первой точки с ожидаемыми и полученными результатами описаны в
@@ -36,8 +65,12 @@ make check                        # gofmt, vet, тесты, линтер, сбо
 - [Описание проекта](nis/project.md)
 - [План эксперимента](nis/experiment-plan.md)
 - [Контрольная точка 1](nis/checkpoints/01.md)
+- [Контрольная точка 2](nis/checkpoints/02.md)
+- [Состояние обязательной работы](nis/status.md)
 - Генератор нагрузки: [cmd/loadgen](cmd/loadgen), [internal/](internal/), спецификация [docs/DESIGN.md](docs/DESIGN.md)
 - Тесты: `*_test.go` в [internal/](internal/), запуск `make test`
 - Кластер: [cluster/docker-compose.yml](cluster/docker-compose.yml)
 - Скрипты кластера и проверок: [scripts/](scripts/)
 - Результаты проверок: [results/checks/](results/checks/)
+- Результат сквозного fault-прогона: [results/checkpoint-2/demo-20261130-v2/](results/checkpoint-2/demo-20261130-v2/)
+- Fault-прогон с marker и финальным состоянием: [results/checkpoint-2/demo-20261201-markers-v3/](results/checkpoint-2/demo-20261201-markers-v3/)

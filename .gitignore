@@ -1,5 +1,10 @@
 # local runs
 results/runs/
+results/checkpoint-2/*/journal.jsonl
+results/checkpoint-2/*/run.log
+# Exploratory run kept locally: it ended before two recovery windows completed.
+results/checkpoint-2/demo-20261130/
+results/checkpoint-2/demo-20261130.typescript
 *.jsonl.tmp
 
 # go
@@ -7,3 +12,9 @@ results/runs/
 
 # os
 .DS_Store
+results/checkpoint-2/*/final.jsonl
+# Earlier marker runs kept locally: produced before the final review fixes, see nis/checkpoints/02.md.
+results/checkpoint-2/demo-20261201-markers/
+results/checkpoint-2/demo-20261201-markers.typescript
+results/checkpoint-2/demo-20261201-markers-v2/
+results/checkpoint-2/demo-20261201-markers-v2.typescript

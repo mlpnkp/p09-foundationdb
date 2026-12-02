@@ -1,0 +1,53 @@
+{
+  "journal": "/run/journal.jsonl",
+  "final": "/run/final.jsonl",
+  "final_read_version": 316833076,
+  "hot_keys": 1000,
+  "hot_keys_written": 1000,
+  "attempts": 218223,
+  "markers": 203115,
+  "committed_attempts": 203103,
+  "unknown_applied": [
+    "c0-10069/1",
+    "c4-10149/2",
+    "c6-10269/1",
+    "c7-10112/1",
+    "c1-10194/1",
+    "c2-13012/2",
+    "c6-13163/1",
+    "c0-12949/1",
+    "c7-12901/1",
+    "c4-12983/1",
+    "c5-13041/1",
+    "c1-13009/1"
+  ],
+  "unknown_not_applied": [
+    "c3-10123/1",
+    "c2-10191/2",
+    "c5-10156/1",
+    "c3-12930/2"
+  ],
+  "committed_without_marker": [],
+  "rejected_with_marker": [],
+  "orphan_markers": [],
+  "unmarked_final_values": [],
+  "double_applied_txns": [
+    "c0-10069",
+    "c0-12949",
+    "c1-10194",
+    "c1-13009",
+    "c2-13012",
+    "c4-10149",
+    "c4-12983",
+    "c5-13041",
+    "c6-10269",
+    "c6-13163",
+    "c7-10112",
+    "c7-12901"
+  ],
+  "unknown_unresolved": [],
+  "unrecognized_outcome": [],
+  "max_attempt_read_version": 310873614,
+  "consistent": true,
+  "conclusive": true
+}

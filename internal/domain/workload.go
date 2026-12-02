@@ -72,7 +72,7 @@ type TxnSpec struct {
 }
 
 func (s TxnSpec) Value(attempt int) Value {
-	return Value(fmt.Sprintf("%s/%d", s.ID, attempt))
+	return s.Ref(attempt).Value()
 }
 
 type Outcome string

@@ -1,0 +1,9 @@
+/run/journal.jsonl
+  attempts 218223, committed 203103, markers 203114
+  unknown applied 12, unknown not applied 4, unknown unresolved 0
+  committed without marker 1, rejected with marker 0, orphan markers 0, unrecognized outcome 0
+  hot keys 1000 (written 1000, not written by an applied attempt 0), final read version 316833076 (max attempt read version 310873614, need a gap over 5000000)
+  logical txns applied twice 12
+  consistent false, conclusive true
+resolve: markers disagree with the journal
+removed marker c6-0/1: resolve reported exactly it as committed without marker

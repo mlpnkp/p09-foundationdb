@@ -1,0 +1,23 @@
+{
+  "name": "demo-20261201-markers-v3",
+  "foundationdb": "8.0.0",
+  "cluster": "5 processes / 5 zones / double ssd / 3 coordinators",
+  "load": {
+    "duration": "110s",
+    "clients": 8,
+    "keys_per_txn": 4,
+    "hot_keys": 1000,
+    "seed": 2
+  },
+  "fault": {
+    "kill_after_s": 40,
+    "restart_after_s": 15,
+    "signal": "SIGKILL",
+    "role": "log"
+  },
+  "canaries": 100,
+  "host": {
+    "system": "Darwin",
+    "machine": "arm64"
+  }
+}

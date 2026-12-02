@@ -2,6 +2,8 @@ package jsonl_test
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -57,5 +59,19 @@ func TestJournal_RoundTrip(t *testing.T) {
 func TestJournal_ReadAllRejectsGarbage(t *testing.T) {
 	if _, err := jsonl.ReadAll(strings.NewReader("{\"txn\":\"c0-0\"}\nnot json\n")); err == nil {
 		t.Fatal("ReadAll accepted a broken line")
+	}
+}
+
+func TestReadAllFile_ReadsJournal(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "journal.jsonl")
+	line := `{"txn":"c0-0","attempt":1,"client":0,"start_ns":1,"end_ns":2,"read_version":3,"reads":[],"writes":[],"outcome":"conflict","error":1020}` + "\n"
+	if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := jsonl.ReadAllFile(path)
+
+	if err != nil || len(got) != 1 || got[0].Txn != "c0-0" || got[0].ErrorCode != 1020 {
+		t.Fatalf("ReadAllFile = %+v, %v", got, err)
 	}
 }
